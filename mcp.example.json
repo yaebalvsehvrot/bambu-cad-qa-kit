@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "bambu-p1s": {
+      "command": "python3",
+      "args": [
+        "/ABSOLUTE/PATH/TO/bambu-cad-qa-kit/scripts/bambu_mcp.py"
+      ],
+      "env": {
+        "BAMBU_IP": "192.168.1.100",
+        "BAMBU_ACCESS_CODE": "12345678"
+      }
+    }
+  }
+}

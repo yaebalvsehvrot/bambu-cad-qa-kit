@@ -1,0 +1,70 @@
+{
+  "type": "filament",
+  "name": "P1S Bestfilament PETG",
+  "inherits": "Bambu PETG HF @BBL P1S 0.4 nozzle",
+  "from": "User",
+  "instantiation": "true",
+  "filament_vendor": [
+    "Bestfilament"
+  ],
+  "filament_type": [
+    "PETG"
+  ],
+  "filament_cost": [
+    "1712"
+  ],
+  "filament_flow_ratio": [
+    "0.95",
+    "0.95"
+  ],
+  "nozzle_temperature_initial_layer": [
+    "240",
+    "240"
+  ],
+  "nozzle_temperature": [
+    "245",
+    "245"
+  ],
+  "textured_plate_temp_initial_layer": [
+    "75"
+  ],
+  "textured_plate_temp": [
+    "75"
+  ],
+  "filament_max_volumetric_speed": [
+    "12",
+    "12"
+  ],
+  "additional_cooling_fan_speed": [
+    "0"
+  ],
+  "fan_min_speed": [
+    "20"
+  ],
+  "fan_max_speed": [
+    "40"
+  ],
+  "overhang_fan_speed": [
+    "80"
+  ],
+  "close_fan_the_first_x_layers": [
+    "3"
+  ],
+  "enable_pressure_advance": [
+    "1"
+  ],
+  "pressure_advance": [
+    "0.0380"
+  ],
+  "calibration_meta": {
+    "spool_ids": [
+      "FIL-01",
+      "FIL-02"
+    ],
+    "calibrated": true,
+    "k_factor": 0.038,
+    "flow_ratio": 0.95,
+    "notes": "Откалиброван 28.11.2026: PA Pattern K=0.038 (острые углы 0.035-0.040), Flow Rate Pass 1 tile 0 -> flow=0.95",
+    "calibrated_at": "2026-11-28 21:19"
+  }
+}

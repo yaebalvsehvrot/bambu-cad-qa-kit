@@ -1,0 +1,68 @@
+{
+  "type": "filament",
+  "name": "P1S Eryone HS PETG",
+  "inherits": "Bambu PETG HF @BBL P1S 0.4 nozzle",
+  "from": "User",
+  "instantiation": "true",
+  "filament_vendor": [
+    "Eryone"
+  ],
+  "filament_type": [
+    "PETG"
+  ],
+  "filament_cost": [
+    "1581"
+  ],
+  "filament_flow_ratio": [
+    "0.95",
+    "0.95"
+  ],
+  "nozzle_temperature_initial_layer": [
+    "240",
+    "240"
+  ],
+  "nozzle_temperature": [
+    "245",
+    "245"
+  ],
+  "textured_plate_temp_initial_layer": [
+    "75"
+  ],
+  "textured_plate_temp": [
+    "75"
+  ],
+  "filament_max_volumetric_speed": [
+    "16",
+    "16"
+  ],
+  "additional_cooling_fan_speed": [
+    "0"
+  ],
+  "fan_min_speed": [
+    "20"
+  ],
+  "fan_max_speed": [
+    "40"
+  ],
+  "overhang_fan_speed": [
+    "80"
+  ],
+  "close_fan_the_first_x_layers": [
+    "3"
+  ],
+  "enable_pressure_advance": [
+    "0"
+  ],
+  "pressure_advance": [
+    "0.030"
+  ],
+  "calibration_meta": {
+    "spool_ids": [
+      "FIL-03"
+    ],
+    "calibrated": false,
+    "k_factor": null,
+    "flow_ratio": 0.95,
+    "notes": "Базовый профиль до калибровки PA + Flow Rate"
+  }
+}

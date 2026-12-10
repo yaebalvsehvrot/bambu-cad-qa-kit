@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "startup_purge_g": 1.0,
+  "spools": [
+    {
+      "id": "FIL-01",
+      "brand": "Bestfilament PETG (1.75 мм)",
+      "material": "PETG",
+      "color": "Чёрный",
+      "color_hex": "#111111",
+      "price_rub": 1700,
+      "initial_g": 1000.0,
+      "remaining_g": 1000.0,
+      "tare_g": null,
+      "dried": "Да",
+      "status": "in_ams",
+      "ams_slot": 1,
+      "rfid_uid": null,
+      "reorder_threshold_g": 400.0,
+      "notes": ""
+    },
+    {
+      "id": "FIL-02",
+      "brand": "Bambu PETG-CF (1.75 мм)",
+      "material": "PETG-CF",
+      "color": "Чёрный",
+      "color_hex": "#1A1A1A",
+      "price_rub": 2000,
+      "initial_g": 1000.0,
+      "remaining_g": 1000.0,
+      "tare_g": null,
+      "dried": "Нет",
+      "status": "sealed",
+      "ams_slot": null,
+      "rfid_uid": null,
+      "reorder_threshold_g": 400.0,
+      "notes": ""
+    }
+  ]
+}

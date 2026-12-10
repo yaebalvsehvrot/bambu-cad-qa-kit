@@ -1,0 +1,32 @@
+# Тяжёлые бинарники 3D-моделей и слайсов (в git храним параметрические CAD-скрипты .py/.scad, профили и превью .png)
+*.stl
+*.STL
+*.3mf
+*.3MF
+*.gcode
+*.GCODE
+*.obj
+*.step
+*.stp
+
+# Секреты, локальное состояние observer-демона и логи
+.env.bambu
+data/spools.json
+data/filament_ledger.jsonl
+data/print_cache.json
+data/observer_state.json
+logs/
+
+# Временные снимки камеры и кэш
+scripts/last_p1s_cam*.jpg
+*.tmp
+*.bak
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv_cad/
+
+# macOS
+.DS_Store

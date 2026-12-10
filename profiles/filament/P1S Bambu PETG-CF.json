@@ -1,0 +1,71 @@
+{
+  "type": "filament",
+  "name": "P1S Bambu PETG-CF",
+  "inherits": "Bambu PETG-CF @BBL X1C",
+  "from": "User",
+  "instantiation": "true",
+  "filament_vendor": [
+    "Bambu Lab"
+  ],
+  "filament_type": [
+    "PETG-CF"
+  ],
+  "filament_colour": [
+    "#1A1A1A"
+  ],
+  "filament_cost": [
+    "2015"
+  ],
+  "filament_flow_ratio": [
+    "0.98",
+    "0.98"
+  ],
+  "nozzle_temperature_initial_layer": [
+    "250",
+    "250"
+  ],
+  "nozzle_temperature": [
+    "260",
+    "260"
+  ],
+  "textured_plate_temp_initial_layer": [
+    "65"
+  ],
+  "textured_plate_temp": [
+    "65"
+  ],
+  "filament_max_volumetric_speed": [
+    "9",
+    "9"
+  ],
+  "additional_cooling_fan_speed": [
+    "0"
+  ],
+  "fan_min_speed": [
+    "25"
+  ],
+  "fan_max_speed": [
+    "45"
+  ],
+  "fan_cooling_layer_time": [
+    "1000"
+  ],
+  "overhang_fan_speed": [
+    "80"
+  ],
+  "reduce_fan_stop_start_freq": [
+    "0"
+  ],
+  "close_fan_the_first_x_layers": [
+    "3"
+  ],
+  "calibration_meta": {
+    "spool_ids": [
+      "FIL-08"
+    ],
+    "calibrated": true,
+    "flow_ratio": 0.98,
+    "notes": "Проверено на P1S 0.4 мм Hardened Steel (250/260°C, 65°C PEI, 0.20 мм, solid_infill<=70 мм/с, max_vol=9; 09.12.2026: fan_min=25%/fan_max=45%, reduce_fan_stop_start_freq=0 после ночного теста v2.0)",
+    "calibrated_at": "2026-12-09 15:50"
+  }
+}

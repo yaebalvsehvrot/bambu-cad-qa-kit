@@ -1,0 +1,37 @@
+{
+  "bambu-filament-hook": {
+    "PostToolUse": [
+      {
+        "matcher": "call_mcp_tool|bambu_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../scripts/agy_hook.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "git-commit-guard": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../scripts/agy_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ../scripts/agy_hook.py",
+        "timeout": 10
+      }
+    ]
+  }
+}
