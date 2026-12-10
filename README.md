@@ -6,14 +6,15 @@
 
 ## Зачем это нужно
 
-AI-агенты умеют писать параметрический CAD на Python (`manifold3d` / `trimesh`), но без инженерных проверок регулярно допускают 5 типовых ошибок:
-1. **«0 коллизий в CAD» ≠ рабочая посадка:** деталь люфтит на длинном рычаге, защёлка не держит из-за усадки PETG, либо print-in-place механизм сваривается на 1–2 слое.
-2. **Перевёрнутые пирамиды на PEI:** высокая деталь на узкой ножке отрывается от стола в середине печати даже с бримом.
-3. **Тихие правки после ревью:** мелкая правка фаски перед слайсом случайно зашивает flex-слот или создаёт нависание в воздухе.
-4. **Самопроверка одним агентом:** агент, написавший CAD, склонен пропускать собственные ошибки в геометрии и G-code.
-5. **Рутина вокруг принтера:** ручная перекладка `.3mf`, калибровка PA/Flow и ручной учёт остатков филамента в AMS.
+AI-агенты умеют писать параметрический CAD на Python (`manifold3d` / `trimesh`), но без инженерных проверок регулярно допускают 6 типовых ошибок:
+1. **Хрупкие детали по межслойке Z («на глаз выглядит крепко»):** LLM оценивает прочность по коду или картинке и пропускает вертикальные ушки/консоли, которые на `PETG-CF` или морозе `-20°C` отламываются пальцами поперёк слоёв за `3–5 кгс`.
+2. **«0 коллизий в CAD» ≠ рабочая сборка:** print-in-place механизм рассыпается в руках под наклоном (6-DOF побег), клинит в замкнутом кольце, люфтит на длинном рычаге или имеет отрицательный зазор против ответной детали.
+3. **Перевёрнутые пирамиды на PEI:** высокая деталь на узкой ножке отрывается от стола в середине печати даже с бримом.
+4. **Тихие правки после ревью:** мелкая правка фаски перед слайсом случайно зашивает flex-слот или создаёт нависание в воздухе.
+5. **Самопроверка одним агентом:** агент, написавший CAD, склонен пропускать собственные ошибки в геометрии и G-code.
+6. **Рутина вокруг принтера:** ручная перекладка `.3mf`, калибровка PA/Flow и ручной учёт остатков филамента в AMS.
 
-Этот репозиторий закрывает все 5 задач: локальный QA-скрипт + дисциплинарные скиллы + многоагентное ревью (где *проектировщик CAD* и *независимые проверяющие* — разные изолированные агенты) + управление Bambu Lab P1S по LAN.
+Этот репозиторий закрывает все 6 задач: **детерминированный физический QA-харнес** (ортотропный Voxel-FEA + 6-DOF SDF/RRT взломщик сборок + правда G-code) + дисциплинарные скиллы + многоагентное ревью (где *проектировщик CAD* и *независимые проверяющие / Прокурор* — разные изолированные агенты) + управление Bambu Lab P1S по LAN.
 
 ---
 
@@ -21,7 +22,10 @@ AI-агенты умеют писать параметрический CAD на 
 
 | Компонент | Что это | Что даёт | Ограничения и требования |
 | :--- | :--- | :--- | :--- |
-| **`scripts/cad_qa.py`** | Авто-гейт STL перед слайсом (`trimesh` + `numpy`) | За 1 секунду ловит дырки/non-manifold, «перевёрнутые пирамиды» на PEI (отношение верха к подошве + площадь контакта), вылет центра масс за опору и нависания `>55°/60°` (отделяя плоские мосты `>85°`). | Проверяет геометрию меша и устойчивость на столе, но не считает прочность по слоям и не заменяет проверку сопряжений. |
+| **`scripts/cad_physics_qa/`** (`run_qa.py`, `weakness_map.py`, `kinematics_qa.py`, `print_truth_qa.py`, `materials.py`) | **Физический QA-харнес (3 движка без угадывания LLM)** | 1) **Ортотропная Карта хрупкости (Voxel-FEA, `scipy.sparse`)**: без ручного задания сил прогоняет пары «подушечек пальцев» и выдаёт Топ-5 способов сломать деталь руками (`кгс`, `Z_DELAMINATION` по Цаю–Хиллу vs `XY_FRACTURE`, `-25°C` мороз) + 3D тепловые карты PNG + режим `--bonded` для скручиваемых/склеиваемых сборок и `run_scenario_fea(...)`.<br>2) **6-DOF SDF+RRT взломщик сборок**: точные зазоры (`manifold3d.min_gap`), люфты, 6-DOF поиск побега с усадкой `-0.16 мм` и наклонами `±12°` (+ 3-кадровая раскадровка), детектор кольцевого клина (`RING_DEADLOCK_JAM`) и коллизии чехлов с устройством.<br>3) **Правда печати + G-code**: PEI-устойчивость, послойный скан плавающих островов и реальный `--gcode` через Bambu Studio CLI с проверкой доли стенок в красных очагах FEA. | Voxel-FEA (`0.8–2.0 мм` шаг) работает за `2–7 сек` на любой сетке и даёт точную относительную картину (`2–5×` слабых зон и Z-расслоения), но на тонких криволинейных галтелях имеет ~15–25% погрешности относительно тетраэдрального МКЭ (`CalculiX`). Покрыто встроенным `pytest` (`tests/test_cad_physics_qa.py`). |
+| **`.agents/skills/cad-strength-audit/SKILL.md`** | Однострочный скилл аудита на слом/прочность + авто-доработки CAD | По короткому запросу (*«проверь на прочность `<file.stl>` и поправь если надо»*) заставляет агента запустить `run_qa.py`, глазами разобрать тепловые карты, учесть граничные условия (`--bonded` / `run_scenario_fea` / посадку в чехол), доработать CAD за ≤4–5 билдов с сохранением посадок и сдать отчёт «Было → Стало». | Автономная доработка требует наличия исходного параметрического скрипта (`.py`/`.scad`); по голому STL агент выдаст точный диагноз и рецепт правок. |
+| **`scripts/workflows/cad_audit_pipeline.py`** | Независимый **LLM-Прокурор** поверх физического QA | Запускает детерминированный `run_qa.py` → отдаёт JSON + тепловые карты/раскадровки изолированному read-only Прокурору (не имеет права перебить красный физический `FAIL` словами «вроде норм») → при необходимости гоняет целевой `run_scenario_fea`. | Написан под `run_workflow` в **Antigravity**. Для локального запуска без LLM используй напрямую `scripts/cad_physics_qa/run_qa.py`. |
+| **`scripts/cad_qa.py`** | Быстрый авто-гейт STL на PEI (`trimesh` + `numpy`) | За 1 секунду ловит дырки/non-manifold, «перевёрнутые пирамиды» на PEI (отношение верха к подошве + площадь контакта), вылет центра масс за опору и нависания `>55°/60°` (отделяя плоские мосты `>85°`). | Лайт-проверка только стола PEI и нависаний; для прочности и сборок используй `scripts/cad_physics_qa/run_qa.py`. |
 | **`.agents/skills/cad-dfam-qa/SKILL.md`** | 6 обязательных DFAM-гейтов для агента | Заставляет сначала печатать быстрый 1:1 тест-купон (`10–35 г`), считать рычажный люфт и усадку материала, делать 6-осевой escape-sweep для вставных деталей, проверять 2D-сечения flex-слотов и запрещает правки без повторного QA. | Это правила для LLM: сильные модели соблюдают их стабильно, слабые могут срезать углы. Для критичных деталей используй многоагентный workflow. |
 | **`.agents/skills/synth-stand-engineering/SKILL.md`** | Референсный стандарт `v1.2.2` для жёстких модульных стоек | Проверенные допуски под `PETG-CF` / `PETG` без поддержек (2-слойные Voron-мосты под болты M4, 45° teardrop-отверстия, 60° V-карман под гайку DIN 934, 45° паз под демпферную ленту, запретные зоны стола P1S). | Заточен под настольные стойки/подставки (синтезаторы, микшеры, аудиоинтерфейсы), но узлы (Voron-мосты, teardrop, карманы гаек) применимы к любым деталям. |
 | **`scripts/workflows/part_design_audit_pipeline.py`** | Многоагентный Pre-CAD аудит + апгрейд детали | Параллельно запускает **2 независимых read-only аудиторов** (*Fit/Ergonomics* + *Physics/DfAM*), затем *CAD-инженер* чинит все найденные проблемы и обязан пройти `cad_qa.py` с `0 FAIL`. | Написан под `run_workflow` в **Antigravity** (`agent`, `parallel`, `phase`, `schema`). В Claude Code / Cursor промпты и JSON-схемы переносятся 1-в-1, но раннер нужно адаптировать. |
@@ -41,16 +45,22 @@ AI-агенты умеют писать параметрический CAD на 
 1. **Прочитай правила проекта до первого CAD-скрипта:**
    * `AGENTS.md` — ограничения P1S, материалы, запретные зоны стола (`cutter [0..25, 0..35]`, полоса продувки `Y < 12 мм`).
    * `.agents/skills/cad-dfam-qa/SKILL.md` — 6 обязательных гейтов перед слайсингом и печатью.
+   * `.agents/skills/cad-strength-audit/SKILL.md` — силовой аудит на слом/межслойку Z, развал механизмов, посадку в чехол и замкнутая авто-доработка CAD.
    * Для стоек/подставок под оборудование — также `.agents/skills/synth-stand-engineering/SKILL.md`.
    * Для студийных рендеров и взрыв-схем — `.agents/skills/blender-stl-studio/SKILL.md` + `scripts/blender_stl_studio.py`.
 2. **Куда класть модели:** каждый проект в отдельную папку `models/<part_name>/` (параметрический скрипт `.py`/`.scad`, `*_spec.json`, превью `.png`). Бинарники `.stl` / `.3mf` / `.gcode` исключены в `.gitignore`.
-3. **Обязательный локальный гейт перед любым слайсом:**
+3. **Обязательный физический QA-гейт перед любым слайсом:**
    ```bash
-   .venv_cad/bin/python scripts/cad_qa.py models/<part>/*.stl
+   PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py models/<part>/<file>.stl \
+     --material PETG-CF --cold --out-dir /tmp/qa_out
+   # Составные скручиваемые/склеиваемые узлы:
+   PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py partA.stl partB.stl --bonded --material PETG-CF
+   # Быстрый лайт-чек только стола PEI:
    .venv_cad/bin/python scripts/cad_qa.py --plate models/<part>/*plate*.stl
    ```
-   Любой `FAIL` или непреднамеренный `OV60 > 0` исправлять до слайсинга. Любая правка CAD-кода после проверки обнуляет `PASS` и требует повторного прогона `cad_qa.py` и затронутых 2D-сечений.
+   Любой `FAIL` (`Z_DELAMINATION < 8 кгс` на силовом узле, `KINEMATIC_ESCAPE`, `RING_DEADLOCK_JAM`, `STATIC_COLLISION`, `PEI_INSTABILITY`, непреднамеренный `OV60 > 0`) исправлять до слайсинга. Любая правка CAD-кода после проверки обнуляет `PASS` и требует повторного прогона.
 4. **Когда запускать многоагентные воркфлоу (`run_workflow`):**
+   * Независимый силовой/кинематический аудит готового STL с LLM-Прокурором → `scripts/workflows/cad_audit_pipeline.py`.
    * Новая деталь под реальный прибор/объект или аудит пачки деталей → `scripts/workflows/part_design_audit_pipeline.py` (пример: `scripts/workflows/examples/stand_audit_pipeline.py`).
    * Print-in-place механизм, проблемная посадка, разбор реального брака после печати, сложная кинематика → `scripts/workflows/cad_review_loop_pipeline.py` (пример: `scripts/workflows/examples/print_in_place_qa_pipeline.py`).
 5. **5 жёстких запретов:**
@@ -71,10 +81,17 @@ AI-агенты умеют писать параметрический CAD на 
 │   ├── hooks.json                                 # Хуки Antigravity: автоучёт пластика + контроль git-коммитов
 │   └── skills/
 │       ├── cad-dfam-qa/SKILL.md                   # 6 жёстких инженерных QA-гейтов перед слайсом и печатью
+│       ├── cad-strength-audit/SKILL.md            # Силовой аудит на слом/Z-расслоение/сборки и цикл доработки CAD
 │       ├── blender-stl-studio/SKILL.md            # Студийный Cycles-рендер STL и взрыв-схем (exploded view)
 │       └── synth-stand-engineering/SKILL.md       # Референсный стандарт v1.2.2 (узкая база, Voron-мосты, M4)
 ├── scripts/
-│   ├── cad_qa.py                                  # Автоматический QA-гейт STL (PEI-устойчивость, CoM, OV60)
+│   ├── cad_physics_qa/                            # Детерминированный физический QA-харнес (FEA + 6-DOF + G-code)
+│   │   ├── run_qa.py                              # Единый CLI (одиночные детали, --bonded сборки, --gcode, PNG)
+│   │   ├── weakness_map.py                        # Ортотропный Voxel-FEA (Карта хрупкости + run_scenario_fea)
+│   │   ├── kinematics_qa.py                       # 6-DOF SDF+RRT взломщик сборок, зазоры min_gap, RING_DEADLOCK
+│   │   ├── print_truth_qa.py                      # PEI + плавающие острова + реальный Bambu CLI G-code аудит
+│   │   └── materials.py                           # Ортотропные карты PETG-CF / PETG / PLA / TPU (+ мороз -25°C)
+│   ├── cad_qa.py                                  # Быстрый QA-гейт STL на PEI (устойчивость, CoM, OV60)
 │   ├── blender_stl_studio.py                      # Headless Blender 5.x Cycles студийный рендер + взрыв-схема + 2×2 лист
 │   ├── bambu_mcp.py                               # Zero-dep MCP-сервер для Bambu Lab P1S (MQTT/FTPS/Cam/CLI)
 │   ├── bambu_slice.py                             # Headless CLI-слайсер (inherits + include + M900 PA + verify)
@@ -85,11 +102,14 @@ AI-агенты умеют писать параметрический CAD на 
 │   ├── find_bambu.py / bambu_probe.py             # Поиск P1S в локальной сети и быстрая телеметрия
 │   ├── agy_hook.py                                # Обработчик хуков Antigravity
 │   └── workflows/
+│       ├── cad_audit_pipeline.py                  # Независимый LLM-Прокурор поверх физического QA + тепловых карт
 │       ├── part_design_audit_pipeline.py          # Универсальный Pre-CAD аудит (2 агента) → CAD → cad_qa.py
 │       ├── cad_review_loop_pipeline.py            # Универсальный цикл (3 форензика → CAD ↔ 3 валидатора)
 │       └── examples/
 │           ├── stand_audit_pipeline.py            # Пример: аудит и апгрейд модульных стоек
 │           └── print_in_place_qa_pipeline.py      # Пример: форензик и доводка print-in-place механизма
+├── tests/
+│   └── test_cad_physics_qa.py                     # Автономный pytest физического харнеса (0 внешних STL)
 ├── profiles/
 │   ├── filament/                                  # Откалиброванные JSON-профили PETG-CF / PETG под P1S 0.4 мм
 │   └── process/                                   # Профиль 0.20 мм (4 стенки, Gyroid 20%, Arachne)
@@ -104,13 +124,27 @@ AI-агенты умеют писать параметрический CAD на 
 
 ## Быстрый старт (5 минут)
 
-### 1. Окружение для CAD и `cad_qa.py`
-Сетевые скрипты (`bambu_mcp.py`, `bambu_observer.py`, `filament_tracker.py`) работают на стандартном Python 3 без зависимостей. Для `cad_qa.py`, 3D-генерации и анализа G-code:
+### 1. Окружение для CAD, физического QA и самотестирование
+Сетевые скрипты (`bambu_mcp.py`, `bambu_observer.py`, `filament_tracker.py`) работают на стандартном Python 3 без зависимостей. Для физического QA (`scripts/cad_physics_qa/`), `cad_qa.py` и 3D-генерации:
 
 ```bash
 python3 -m venv .venv_cad
 .venv_cad/bin/pip install -r requirements-cad.txt
-.venv_cad/bin/python scripts/cad_qa.py --help
+
+# Проверка работы всех 3 физических движков (кантилевер, Z-расслоение, --bonded, 6-DOF RRT, PEI):
+PYTHONPATH=. .venv_cad/bin/pytest -v tests/test_cad_physics_qa.py
+
+# Силовой + PEI + G-code аудит одиночной детали (выдаст JSON + тепловую карту PNG):
+PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py models/my_part/part.stl \
+  --material PETG-CF --cold --gcode --out-dir /tmp/qa_out
+
+# Составной скручиваемый/склеиваемый узел (PEI по каждой детали отдельно + FEA в сборе):
+PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py partA.stl partB.stl \
+  --bonded --material PETG-CF --out-dir /tmp/qa_out
+
+# Проверка развала print-in-place механизма или посадки чехла против мокапа устройства:
+PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/kinematics_qa.py case.stl device_mockup.stl \
+  --png /tmp/qa_out/escape.png
 ```
 
 ### 2. Подключение Bambu Lab P1S (LAN Only + Developer Mode)
@@ -132,7 +166,23 @@ python3 -m venv .venv_cad
 
 ### 4. Запуск многоагентных пайплайнов (`run_workflow`)
 
-**Вариант A — Pre-CAD аудит и апгрейд новой детали:**
+**Вариант A — Независимый LLM-Прокурор поверх физического QA (Карта хрупкости + 6-DOF + G-code):**
+```json
+{
+  "ScriptPath": "/abs/path/to/bambu-cad-qa-kit/scripts/workflows/cad_audit_pipeline.py",
+  "Description": "Физический аудит детали с независимым LLM-Прокурором",
+  "Args": {
+    "stls": ["/abs/path/to/models/my_bracket/part.stl"],
+    "product_brief": "Кронштейн на грудь под прибор 300 г, зима -20°C, печать без поддержек",
+    "material": "PETG-CF",
+    "cold_weather": true,
+    "run_gcode": true,
+    "out_dir": "/tmp/cad_audit_out"
+  }
+}
+```
+
+**Вариант B — Pre-CAD аудит и апгрейд новой детали:**
 ```json
 {
   "ScriptPath": "/abs/path/to/bambu-cad-qa-kit/scripts/workflows/part_design_audit_pipeline.py",
@@ -146,7 +196,7 @@ python3 -m venv .venv_cad
 }
 ```
 
-**Вариант B — Разбор брака / сложного print-in-place механизма в цикле до `3/3 PASS`:**
+**Вариант C — Разбор брака / сложного print-in-place механизма в цикле до `3/3 PASS`:**
 ```json
 {
   "ScriptPath": "/abs/path/to/bambu-cad-qa-kit/scripts/workflows/cad_review_loop_pipeline.py",

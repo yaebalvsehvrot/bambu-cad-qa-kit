@@ -18,18 +18,23 @@
 
 ---
 
-## 2. Обязательный CAD/DFAM QA-пайплайн
+## 2. Обязательный CAD/DFAM и силовой QA-пайплайн
 
-1. **Базовый QA-скилл:** при проектировании, правке, аудите и подготовке к печати любой 3D-модели обязательно читай и соблюдай `.agents/skills/cad-dfam-qa/SKILL.md`.
-2. **Авто-гейт STL перед слайсингом:** перед КАЖДЫМ слайсингом прогонять все STL через:
+1. **Базовые QA-скиллы:**
+   * при проектировании, правке, аудите и подготовке к печати любой 3D-модели обязательно читай и соблюдай `.agents/skills/cad-dfam-qa/SKILL.md`;
+   * при проверке детали на прочность, слом, межслойное расслоение Z, развал механизма или посадку в чехол применяй `.agents/skills/cad-strength-audit/SKILL.md`.
+2. **Физический QA-харнес перед слайсингом (обязательно вместо гадания на глаз):**
    ```bash
-   .venv_cad/bin/python scripts/cad_qa.py models/<part>/*.stl
-   .venv_cad/bin/python scripts/cad_qa.py --plate models/<part>/*plate*.stl
+   PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py models/<part>/<file>.stl \
+     --material PETG-CF --cold --out-dir /tmp/qa_out
+   # Для составных скручиваемых/склеиваемых узлов:
+   PYTHONPATH=. .venv_cad/bin/python scripts/cad_physics_qa/run_qa.py partA.stl partB.stl --bonded --material PETG-CF
    ```
-   Статус должен быть **`0 FAIL`** (watertight, устойчивость на PEI без «перевёрнутой пирамиды», центр масс внутри опоры, отсутствие непреднамеренных нависаний `>60°`).
+   Харнес считает ортотропную Карту хрупкости (Voxel-FEA с учётом слабости Z-слоёв и мороза `-25°C`), 6-DOF SDF+RRT проверку развала/клина сборок и правду печати (PEI + нависания + опционально `--gcode` через Bambu Studio CLI). Быстрый лайт-чек только стола PEI по-прежнему доступен через `.venv_cad/bin/python scripts/cad_qa.py <stl>`.
 3. **1:1 тест-купон до долгой печати:** новые/изменённые разъёмные узлы (рельсы, защёлки, клипсы, резьбы, print-in-place механизмы) сначала проверять 1:1 тест-купоном (`10–35 г`, быстрый R&D-профиль на слое `0.20 мм`, `outer_wall 150–170 мм/с`). Масштабировать модель для теста посадки запрещено.
-4. **Нулевая «тихая» правка после QA:** любая правка CAD-кода после аудита сбрасывает статус PASS — обязательно перепроверить `cad_qa.py` и затронутые 2D-сечения/коллизии.
+4. **Нулевая «тихая» правка после QA:** любая правка CAD-кода после аудита сбрасывает статус PASS — обязательно перепроверить `run_qa.py` и затронутые 2D-сечения/коллизии.
 5. **Многоагентные конвейеры (`run_workflow`):**
+   * Независимый LLM-Прокурор поверх физического QA (JSON + тепловые карты + опциональный `run_scenario_fea`): `scripts/workflows/cad_audit_pipeline.py`.
    * Pre-CAD аудит (Fit + Physics/DfAM) и доводка детали: `scripts/workflows/part_design_audit_pipeline.py` (для стоек — `scripts/workflows/examples/stand_audit_pipeline.py` + `.agents/skills/synth-stand-engineering/SKILL.md`).
    * Глубокий разбор дефектов печати и самокорректирующийся цикл `CAD ↔ 3 независимых валидатора (Geometry + Full-Layer G-Code + Visual)`: `scripts/workflows/cad_review_loop_pipeline.py`.
 6. **Студийные рендеры и взрыв-схемы:** для превью 3D-деталей и разнесённых сборок (exploded view) используй `.agents/skills/blender-stl-studio/SKILL.md` и `scripts/blender_stl_studio.py` (Cycles CPU + OpenImageDenoise + AgX + Shadow Catcher).
