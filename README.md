@@ -26,6 +26,7 @@ AI-агенты умеют писать параметрический CAD на 
 | **`.agents/skills/synth-stand-engineering/SKILL.md`** | Референсный стандарт `v1.2.2` для жёстких модульных стоек | Проверенные допуски под `PETG-CF` / `PETG` без поддержек (2-слойные Voron-мосты под болты M4, 45° teardrop-отверстия, 60° V-карман под гайку DIN 934, 45° паз под демпферную ленту, запретные зоны стола P1S). | Заточен под настольные стойки/подставки (синтезаторы, микшеры, аудиоинтерфейсы), но узлы (Voron-мосты, teardrop, карманы гаек) применимы к любым деталям. |
 | **`scripts/workflows/part_design_audit_pipeline.py`** | Многоагентный Pre-CAD аудит + апгрейд детали | Параллельно запускает **2 независимых read-only аудиторов** (*Fit/Ergonomics* + *Physics/DfAM*), затем *CAD-инженер* чинит все найденные проблемы и обязан пройти `cad_qa.py` с `0 FAIL`. | Написан под `run_workflow` в **Antigravity** (`agent`, `parallel`, `phase`, `schema`). В Claude Code / Cursor промпты и JSON-схемы переносятся 1-в-1, но раннер нужно адаптировать. |
 | **`scripts/workflows/cad_review_loop_pipeline.py`** | Самокорректирующийся цикл CAD + послойный G-code + Visual QA | 3 параллельных форензика (геометрия + **парсинг КАЖДОГО слоя G-code** по всем типам линий + физика/трение) → цикл `CAD-инженер ↔ 3 независимых валидатора (включая визуального критика по Blender-рендерам)` до `3/3 PASS`. | Расходует заметно больше токенов (6–12 субагентов за прогон) — оправдан для сложных механизмов, print-in-place, защёлок и разбора брака, а не для простых деталей. Для 3D-рендеров нужен Blender (опционально, отключается флагом). |
+| **`scripts/blender_stl_studio.py`** + **`.agents/skills/blender-stl-studio/SKILL.md`** | Headless студийный рендер STL и взрыв-схем (Blender 5.x Cycles) | Одной командой делает чистые студийные рендеры сборки и **взрыв-схему (exploded view)** с физическим Shadow Catcher (без шва горизонта), 4-точечным авто-светом, авто-кадрированием, шейдерами `PETG-CF`/`TPU`/`PLA`/`PETG`/нержавейки под `AgX` и `2×2` контакт-листом без Pillow. | Требует установленный **Blender 4/5** (протестировано на 5.1.2, Cycles CPU + OpenImageDenoise). Для взрыв-схемы сложной сборки лучше явно задать вектора `explode_offset` в `render_manifest.json`. |
 | **`scripts/bambu_mcp.py`** (+ `find_bambu.py`, `bambu_probe.py`) | Zero-dependency MCP-сервер для Bambu Lab P1S | Агент напрямую видит статус/AMS/RFID/ошибки HMS, делает живой снимок с камеры стола (с отбрасыванием кэш-кадра ESP32-S3), управляет светом/температурой/паузой/стопом, грузит `.gcode.3mf` по FTPS и запускает печать. | Нужен **LAN Only Mode + Developer Mode** на принтере. Вживую откатан на **P1S + AMS** (для X1 в коде учтён `file:///sdcard/`, но на A1/X1 живых тестов не было). |
 | **`scripts/bambu_slice.py`** | Headless CLI-слайсер поверх Bambu Studio | Режет STL/3MF без GUI, полностью разворачивает цепочки `inherits + include` (обычный CLI без этого теряет стартовый G-code), инжектит `M900` (Pressure Advance) и проверяет G-code до возврата. | Требует установленного **Bambu Studio**. Пути по умолчанию под **macOS** (`/Applications/BambuStudio.app/...`), на Linux/Win переопределяются через `BAMBU_STUDIO_BIN` и `BAMBU_PROFILES_ROOT`. |
 | **`scripts/bambu_calibrate.py`** | CLI-автоматизация калибровки PA + Flow Rate | Одной командой режет официальные тесты Bambu (`PA Pattern`, `Flow Pass 1/2`), грузит на P1S, запускает и сохраняет итоговые `K` и `Flow Ratio` прямо в JSON-профиль. | Выбор лучшей плитки/угла остаётся за человеком — оценки по фото здесь нет. |
@@ -41,6 +42,7 @@ AI-агенты умеют писать параметрический CAD на 
    * `AGENTS.md` — ограничения P1S, материалы, запретные зоны стола (`cutter [0..25, 0..35]`, полоса продувки `Y < 12 мм`).
    * `.agents/skills/cad-dfam-qa/SKILL.md` — 6 обязательных гейтов перед слайсингом и печатью.
    * Для стоек/подставок под оборудование — также `.agents/skills/synth-stand-engineering/SKILL.md`.
+   * Для студийных рендеров и взрыв-схем — `.agents/skills/blender-stl-studio/SKILL.md` + `scripts/blender_stl_studio.py`.
 2. **Куда класть модели:** каждый проект в отдельную папку `models/<part_name>/` (параметрический скрипт `.py`/`.scad`, `*_spec.json`, превью `.png`). Бинарники `.stl` / `.3mf` / `.gcode` исключены в `.gitignore`.
 3. **Обязательный локальный гейт перед любым слайсом:**
    ```bash
@@ -69,9 +71,11 @@ AI-агенты умеют писать параметрический CAD на 
 │   ├── hooks.json                                 # Хуки Antigravity: автоучёт пластика + контроль git-коммитов
 │   └── skills/
 │       ├── cad-dfam-qa/SKILL.md                   # 6 жёстких инженерных QA-гейтов перед слайсом и печатью
+│       ├── blender-stl-studio/SKILL.md            # Студийный Cycles-рендер STL и взрыв-схем (exploded view)
 │       └── synth-stand-engineering/SKILL.md       # Референсный стандарт v1.2.2 (узкая база, Voron-мосты, M4)
 ├── scripts/
 │   ├── cad_qa.py                                  # Автоматический QA-гейт STL (PEI-устойчивость, CoM, OV60)
+│   ├── blender_stl_studio.py                      # Headless Blender 5.x Cycles студийный рендер + взрыв-схема + 2×2 лист
 │   ├── bambu_mcp.py                               # Zero-dep MCP-сервер для Bambu Lab P1S (MQTT/FTPS/Cam/CLI)
 │   ├── bambu_slice.py                             # Headless CLI-слайсер (inherits + include + M900 PA + verify)
 │   ├── bambu_calibrate.py                         # Автоматизация PA Pattern + Flow Rate Pass 1 / 2
@@ -179,3 +183,19 @@ python3 scripts/filament_tracker.py sync-md
 bash scripts/observer_ctl.sh install
 bash scripts/observer_ctl.sh status
 ```
+
+### 6. Студийные рендеры и взрыв-схема (Blender Cycles)
+
+```bash
+# Быстрый 4-ракурсный студийный рендер одного STL (0 внешних зависимостей)
+/Applications/Blender.app/Contents/MacOS/Blender --factory-startup --background \
+  --python scripts/blender_stl_studio.py -- \
+  --stl models/my_part/part.stl --material petg_cf --samples 48 --out models/my_part/renders
+
+# Сборка из нескольких STL + взрыв-схема (exploded view) по JSON-манифесту
+/Applications/Blender.app/Contents/MacOS/Blender --factory-startup --background \
+  --python scripts/blender_stl_studio.py -- \
+  --manifest models/my_part/render_manifest.json
+```
+
+Формат `render_manifest.json`, список пресетов материалов (`petg_cf`, `tpu_orange`, `pla_matte`, `stainless`, кастомные `#RRGGBB`) и правила раскладки взрыв-схемы описаны в `.agents/skills/blender-stl-studio/SKILL.md`.

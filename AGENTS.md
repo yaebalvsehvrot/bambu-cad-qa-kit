@@ -32,6 +32,7 @@
 5. **Многоагентные конвейеры (`run_workflow`):**
    * Pre-CAD аудит (Fit + Physics/DfAM) и доводка детали: `scripts/workflows/part_design_audit_pipeline.py` (для стоек — `scripts/workflows/examples/stand_audit_pipeline.py` + `.agents/skills/synth-stand-engineering/SKILL.md`).
    * Глубокий разбор дефектов печати и самокорректирующийся цикл `CAD ↔ 3 независимых валидатора (Geometry + Full-Layer G-Code + Visual)`: `scripts/workflows/cad_review_loop_pipeline.py`.
+6. **Студийные рендеры и взрыв-схемы:** для превью 3D-деталей и разнесённых сборок (exploded view) используй `.agents/skills/blender-stl-studio/SKILL.md` и `scripts/blender_stl_studio.py` (Cycles CPU + OpenImageDenoise + AgX + Shadow Catcher).
 
 ---
 

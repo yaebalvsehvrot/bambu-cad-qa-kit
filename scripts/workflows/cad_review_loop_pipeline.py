@@ -270,7 +270,7 @@ for it in range(1, MAX_ITERS + 1):
 
     blender_block = (
         f"""5. **Visual Diagnostic Renders (Blender / Matplotlib):**
-   - Render crisp PNGs into `{OUT_DIR}/` (hero 3/4 view, macro of critical joints/clearances, and PEI print-plate orientation) using `{BLENDER_BIN} --factory-startup --background --python ...` if Blender is installed, plus 2D cross-section / layer-gap plots via `matplotlib`.
+   - Render crisp PNGs into `{OUT_DIR}/` (hero 3/4 views, exploded view if multi-part, and PEI print-plate orientation) using `{BLENDER_BIN} --factory-startup --background --python {ROOT}/scripts/blender_stl_studio.py -- ...` (see `.agents/skills/blender-stl-studio/SKILL.md`) if Blender is installed, plus 2D cross-section / layer-gap plots via `matplotlib`.
    - Inspect your own PNG renders via `read_file` before calling `finish`!"""
         if ENABLE_BLENDER
         else f"""5. **Diagnostic Plots:**
